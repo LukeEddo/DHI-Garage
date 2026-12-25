@@ -1,1 +1,50 @@
-
+name: Build DHI Garage APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install SDK 35
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Decode binary assets
+        run: |
+          find assets res -name '*.png.b64' -print0 | while IFS= read -r -d '' f; do base64 -d "$f" > "${f%.b64}"; rm "$f"; done
+          ls -lh assets res/drawable-nodpi
+      - name: Signing key (new key; secret if set, else generated this run)
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/garage.keystore"
+            echo "KS_PASS=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "KS_ALIAS=${KEY_ALIAS:-dhi-garage}" >> "$GITHUB_ENV"
+            echo "KS_KEY_PASS=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No KEYSTORE_B64 secret - generating a NEW ephemeral signing key for this build. Future builds will not update this install unless the same key is saved as Actions secrets."
+            PASS=$(openssl rand -base64 24)
+            keytool -genkeypair -keystore "$RUNNER_TEMP/garage.keystore" -alias dhi-garage -keyalg RSA -keysize 2048 -validity 10000 -storepass "$PASS" -keypass "$PASS" -dname "CN=DHI Garage, O=DeathHound Industries"
+            echo "KS_PASS=$PASS" >> "$GITHUB_ENV"
+            echo "KS_ALIAS=dhi-garage" >> "$GITHUB_ENV"
+            echo "KS_KEY_PASS=$PASS" >> "$GITHUB_ENV"
+          fi
+          echo "KEYSTORE=$RUNNER_TEMP/garage.keystore" >> "$GITHUB_ENV"
+      - name: Build APK
+        run: bash build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DHI-Garage-v0.8-APK
+          path: DHI-Garage-v0.8.apk
