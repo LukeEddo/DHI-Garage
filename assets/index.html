@@ -1,0 +1,122 @@
+<!doctype html><html lang=en-AU><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>DHI Garage</title>
+<style>
+*{box-sizing:border-box}body{color-scheme:dark;background:#101215;color:#fafafa;margin:auto;max-width:580px;font:16px Arial,sans-serif;padding:18px}button,input,select{font:inherit;color:inherit;border-radius:11px;min-height:52px;border:1px solid #393e46;background:#20242a;padding:12px;min-width:0}button{font-weight:bold;cursor:pointer}button:active{opacity:.7}header,.row,.line{display:flex;align-items:center;justify-content:space-between;gap:10px}header{font:bold italic 23px Arial;letter-spacing:-1px}b,em{color:#ff6248}em{font-weight:900}header button{font-size:14px}section{background:#1b1e23;border:1px solid #32373e;border-radius:16px;padding:16px;margin-top:16px}#hero{background:linear-gradient(118deg,#292e35 55%,#44241f);position:relative;overflow:hidden}#picture{width:49%;max-width:170px;height:70px;position:absolute;right:7px;bottom:6px;background:none;padding:0;border:none}
+#picture img,#preview{width:100%;height:100%;object-fit:contain;border-radius:8px}
+#preview{height:100px;display:block;margin:10px auto}
+#photoActions{display:flex;flex-wrap:wrap;gap:8px}
+#photoActions button{flex:1;padding:7px;font-size:15px}
+#picker{display:none}#hero h1{margin-bottom:26px}h1{font-size:25px;letter-spacing:-1px;margin:5px 0 16px;overflow-wrap:anywhere;position:relative;z-index:1}small,label,p,footer{color:#bcc2cc;font-size:14px;line-height:1.45}small{display:block;font-weight:normal;margin-top:4px}.cap{font-size:12px;font-weight:bold;letter-spacing:1.6px;color:#c4c8d0}strong{font-size:21px}.line{width:100%;text-align:left;border:0;border-bottom:1px solid #373b42;background:none;border-radius:0;padding:14px 0;overflow-wrap:anywhere}.line:last-child{border:none}.line span{flex:1}.line:after{content:'›';color:#939ba5;font-size:24px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.hot{color:#160f0d;background:#ff6348;border:none}.grid button{font-size:17px;min-height:59px}h2{font-size:19px;margin:0}footer{text-align:center;margin:26px auto;font-size:12px}dialog{width:94%;max-width:490px;background:#1b1e23;color:white;border:1px solid #434951;border-radius:18px;padding:18px;max-height:93vh}dialog::backdrop{background:#000b}label{display:block;margin:12px 0}input,select{display:block;width:100%;font-size:17px;margin-top:4px;background:#111418}#err,.warn{color:#ff9a81}#del{width:100%;margin-top:14px;color:#ff9a81}.total{font-size:28px;letter-spacing:-1px;margin:6px 0}.muted{color:#bbc0c7}#list{max-height:60vh;overflow:auto}#list button{font-size:15px}#list strong{font-size:16px}
+</style><link rel="stylesheet" href="board.css"><body><main><article>
+<header><div><em>DHI</em> GARAGE</div><button onclick="vehicle()">Edit car</button></header>
+<section id=hero><div class=cap id=plate></div><h1 id=car></h1><div class=cap>ODOMETER</div><strong id=odo></strong>
+<button id=picture aria-label="Switch vehicle" onclick="switcher()"><img id=thumb src="red.svg" alt=""></button><button id=switchCar onclick="switcher()">Switch car</button></section>
+<section style="padding:2px 16px"><div id=due></div><button class=line onclick="alerts()"><span id=alertText></span></button></section>
+<div class=grid><button class=hot onclick="entry('Fuel')">+ Fuel</button><button onclick="entry('Service')">+ Service</button><button onclick="entry('Repair')">+ Repair</button><button onclick="entry('Rego')">+ Rego</button></div>
+<section><div class=row><h2>Running costs</h2><select aria-label="Period" id=period onchange="refresh()"><option>This month</option><option>This year</option><option>All time</option></select></div><div class=total id=sum></div><small id=split></small><div id=combined></div><div id=list></div></section>
+<footer>Powered by caffeine and stubbornness.</footer></article></main>
+<dialog id=box><form id=form><h2 id=title></h2><div id=fields></div><div id=err role=alert></div><div class=grid><button type=button onclick="dismiss()">Cancel</button><button id=actions class=hot>Save</button></div><button type=button id=del>Delete entry</button></form></dialog>
+<script>
+const $=id=>document.getElementById(id),native=window.Garage,types=['Fuel','Service','Repair','Rego'],today=()=>{let d=new Date();return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)},money=c=>'$'+(c/100).toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2}),date=s=>s.split('-').reverse().join('/'),esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
+const stored=JSON.parse((native?native.read():localStorage.garage)||'null')
+let fleet=stored?.cars ? stored : {active:0,cars:[
+ stored||{car:'2019 Nissan Qashqai',photo:'silver',logs:[]},
+ {car:'2010 Nissan Pathfinder',photo:'pathfinder',logs:[]}
+]}
+let d=fleet.cars[fleet.active]
+function switcher(){
+ openForm('My garage',fleet.cars.map((c,i)=>'<button type=button class="line carChoice" onclick="selectCar('+i+')"><img alt="" src="'+esc(pictureURL(c.photo))+'"><span>'+esc(c.car)+'<small>'+esc(c.plate||'Car '+(i+1))+(i===fleet.active?' · Selected':'')+'</small></span></button>').join('')+'<button type=button class=hot id=add onclick="vehicle(\'add\')">+ Add vehicle</button>',()=>{})
+ $('actions').hidden=true
+}
+function selectCar(active){
+ if(active===fleet.active)return dismiss()
+ persist({cars:fleet.cars,active})
+}
+function mileage(){return d.logs.reduce((m,x)=>Math.max(m,+x.km||0),+d.km||0)}
+function pictureURL(value){
+ return value==='pathfinder'?'pathfinder.png':value==='silver'?'qashqai.png':value?.startsWith('data:image/')?value:'red.svg'
+}
+function refresh(){
+ $('switchCar').textContent='Switch car · '+(fleet.active+1)+' of '+fleet.cars.length; $('thumb').src=pictureURL(d.photo)
+ $('car').textContent=d.car;$('plate').textContent=d.plate||'MY VEHICLE';$('odo').textContent=mileage()?mileage().toLocaleString('en-AU')+' km':'Not set'
+ $('due').innerHTML=['rego','service'].map(k=>{
+ let n=(Date.parse(d[k])-Date.parse(today()))/86400000,r=k==='rego',left=d.next?Number(d.next)-mileage():null
+ let state=!d[k]?(r?'Enter expiry date':'Set date or km'):n<0?(r?'Expired':'Overdue')+' · '+(-n)+'d':n===0?'Due today':n===1?'Due tomorrow':n+' days left'
+ if(!r&&left!==null){if(!d[k])state='';else state+=' · ';state+=!mileage()?'Due at '+d.next+' km':left<0?(-left)+' km overdue':left===0?'Due now':left+' km left'}
+ return '<button class=line onclick="vehicle(&quot;'+k+'&quot;)"><span>'+(r?'Rego':'Service')+'<small>'+ (d[k]?date(d[k]):'')+'</small></span><div class="'+(n<=30||(!r&&left!==null&&left<=500)?'warn':'')+'">'+state+'</div></button>'}).join('')
+ $('alertText').innerHTML='Date reminders · '+(native&&native.enabled()?'On':'Off')+'<small>30, 7 and 1 day before, plus the due date</small>'
+ let prefix=today().slice(0,[7,4,0][$('period').selectedIndex]),rows=d.logs.map((x,i)=>({...x,i})).filter(x=>x.day.startsWith(prefix)).sort((a,b)=>b.day.localeCompare(a.day)||b.i-a.i),total=a=>a.reduce((s,x)=>s+x.cents,0)
+ $('sum').textContent=money(total(rows));$('split').textContent=types.map(t=>t+' '+money(total(rows.filter(x=>x.type===t)))).join('  ·  ')
+ const combined=fleet.cars.reduce((sum,c)=>sum+total(c.logs.filter(x=>x.day.startsWith(prefix))),0)
+ $('combined').textContent='All vehicles · '+money(combined)
+ $('list').innerHTML=rows.map(x=>'<button class=line onclick="entry(&quot;'+x.type+'&quot;,'+x.i+')"><span>'+x.type+' · '+date(x.day)+'<small>'+esc([x.litres&&x.litres+' L',+x.litres&&money(x.cents/x.litres)+'/L',x.km&&x.km+' km',x.note].filter(Boolean).join(' · '))+'</small></span><strong>'+money(x.cents)+'</strong></button>').join('')||'<p>No costs logged for this period.</p>'
+}
+function dismiss(){if(!$('box').open)return false;$('box').close();return true}
+function alerts(){if(native)native.alerts()}
+function persist(next){
+ try{
+  const s=JSON.stringify(next)
+  if(native){if(!native.save(s))throw Error()}
+  else localStorage.garage=s
+ }catch(e){$('err').textContent='Could not save. Check available storage.';return}
+ fleet=next;d=fleet.cars[fleet.active];refresh();dismiss()
+}
+function save(next,adding=false){
+ const cars=fleet.cars.slice(),active=adding?cars.length:fleet.active
+ cars[active]=next
+ persist({cars,active})
+}
+function field(key,name,value='',type='text',attrs=''){return '<label>'+name+'<input name="'+key+'" type="'+type+'" value="'+esc(value)+'" '+attrs+'></label>'}
+function openForm(title,html,submit,index){
+ $('actions').hidden=false;$('title').textContent=title;$('fields').innerHTML=html;$('err').textContent='';$('del').hidden=index===undefined;$('del').textContent='Delete entry'
+ $('del').onclick=()=>{if($('del').textContent==='Delete entry')$('del').textContent='Tap again to delete';else save({...d,logs:d.logs.filter((_,i)=>i!==index)})}
+ $('form').onsubmit=e=>{e.preventDefault();submit(Object.fromEntries(new FormData(e.target)))}
+ if(!$('box').open)$('box').showModal();$('box').scrollTop=0
+}
+const km='min=0 max=9999999 step=1',range='min=1900-01-01 max=2199-12-31'
+function vehicle(focus){
+ const adding=focus==='add',d=adding?{logs:[]}:fleet.cars[fleet.active]
+ let photo=d.photo||''
+ const controls='<img id=preview alt="Car photo preview"><input id=picker type=file accept="image/*"><div id=photoActions><button class=hot type=button id=choose>Choose photo</button><button type=button id=silver>Silver Qashqai</button><button type=button id=pathfinder>Red Pathfinder</button><button type=button id=resetPhoto>Reset photo</button></div><small id=photoStatus>Reset restores the red car. Tap Save to keep changes.</small>'
+ if(focus==='photo')openForm('Car photo',controls,()=>save({...d,photo}))
+ else openForm(adding?'Add vehicle':'Car & reminders',controls+field('car','Vehicle',d.car,'text','required maxlength=45')+field('plate','Number plate',d.plate,'text','maxlength=12')+field('km','Odometer (km) • highest reading in log also counts',d.km,'number',km)+field('rego','Rego expiry',d.rego,'date',range)+field('service','Next service date',d.service,'date',range)+field('next','Next service at (km)',d.next,'number',km)+'<small>Distance reminders appear here when you update your kilometres. Dates are entered manually.</small>',x=>{if(!x.car.trim())return $('err').textContent='Enter a vehicle name';save({...d,...x,photo,plate:x.plate.toUpperCase()},adding)})
+ const input=$('picker'),preview=$('preview'),status=$('photoStatus')
+ const buttons=[...document.querySelectorAll('#photoActions button,#form button.hot')]
+ function show(value){photo=value;preview.src=pictureURL(value)}
+ show(photo)
+ $('choose').onclick=()=>input.click()
+ $('silver').onclick=()=>{show('silver');status.textContent='Tap Save to use the silver Qashqai.'}
+ $('pathfinder').onclick=()=>{show('pathfinder');status.textContent='Tap Save to use the red Pathfinder.'}
+ $('resetPhoto').onclick=()=>{show('');status.textContent='Tap Save to restore the red car.'}
+ input.onchange=async()=>{
+  const file=input.files[0];if(!file)return
+  input.value=''
+  const url=URL.createObjectURL(file)
+  buttons.forEach(b=>b.disabled=true)
+  status.textContent='Loading photo…'
+  try{
+   const img=new Image()
+   img.src=url
+   await img.decode()
+   const scale=Math.min(1,640/Math.max(img.naturalWidth,img.naturalHeight))
+   const canvas=document.createElement('canvas')
+   canvas.width=Math.max(1,Math.round(img.naturalWidth*scale))
+   canvas.height=Math.max(1,Math.round(img.naturalHeight*scale))
+   canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height)
+   const value=canvas.toDataURL('image/webp',0.9)
+   if(!value.startsWith('data:image/'))throw Error()
+   show(value)
+   status.textContent='Tap Save to keep this photo on your phone.'
+  }catch(e){status.textContent='Could not open that photo. Try a JPEG or PNG.'}
+  finally{URL.revokeObjectURL(url);buttons.forEach(b=>b.disabled=false)}
+ }
+ if(!adding&&focus&&focus!=='photo')$('form').elements[focus].scrollIntoView({block:'center'})
+}
+function entry(type,index){
+ let x=d.logs[index]||{},key=type==='Service'?'service':type==='Rego'?'rego':''
+ openForm((index===undefined?'Log ':'Edit ')+type.toLowerCase(),'<small>'+esc(d.car)+'</small>'+field('day','Date',x.day||today(),'date','required min=1900-01-01 max='+today())+field('cost','Total cost ($)',x.cents===undefined?'':(x.cents/100).toFixed(2),'number','required min=0 max=9999999 step=0.01 inputmode=decimal')+(type==='Fuel'?field('litres','Litres (optional)',x.litres,'number','min=0.001 step=0.001 inputmode=decimal'):'')+field('km','Odometer (km)',x.km,'number',km)+field('note','Notes',x.note,'text','maxlength=250')+(key&&index===undefined?field('due',key==='rego'?'New rego expiry':'Next service date','','date',range)+(key==='service'?field('next','Next service at (km)','','number',km):'')+'<small>Blank fields leave reminders unchanged. Edit reminders separately under Edit car.</small>':''),v=>{
+ let logs=d.logs.slice(),next={...d,logs};if(v.due)next[key]=v.due;if(v.next)next.next=v.next
+ logs[index??logs.length]={type,day:v.day,cents:Math.round(Number(v.cost)*100),litres:v.litres,km:v.km,note:v.note};save(next)
+ },index)
+}
+refresh()
+</script></html>

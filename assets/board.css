@@ -1,0 +1,70 @@
+html{background:#74452a}
+body{color-scheme:light;background:none;padding:clamp(36px,6vh,68px) clamp(9px,4.4vw,30px) 44px;color:#20282e}
+body:before{content:"";position:fixed;inset:0;background:url(bench.png) center/100% 100%;z-index:-1}
+main,dialog{
+ --clip-width:clamp(146px,45vw,174px); --paper-top:calc(var(--clip-width) * 0.267);
+ --edge:clamp(7px,2.3vw,12px);
+ position:relative;padding:var(--paper-top) var(--edge) 13px;border:1px solid #362317;border-radius:13px;
+ background:linear-gradient(105deg,#87604080,#3b221d70),repeating-linear-gradient(90deg,#825738 0,#805235 2px,#744a31 3px,#865739 6px);
+ box-shadow:inset 0 2px 2px #ffcda275,inset 0 0 0 3px #5a3827,0 3px 0 #342015,1px 8px 15px #1e100ada
+}
+article,form{
+ background:linear-gradient(115deg,#fffef966,#ebdcb632),repeating-linear-gradient(transparent 0 26px,#658da321 26px 27px),#fcf8eb;
+ padding:calc(64px - var(--paper-top)) clamp(10px,3.6vw,18px) 13px;
+ border-radius:2px 2px 5px 1px;
+ box-shadow:0 2px #d6cbb3,1px 3px #fff9e8,0 4px #b9ad94,0 5px 6px #1b0e0a99
+}
+main:before,dialog:before{
+ content:"";position:absolute;left:50%;transform:translateX(-50%);pointer-events:none;z-index:3;
+ width:var(--clip-width);height:60px;top:0;
+ background:url(clamp.png) center top / contain no-repeat;
+ filter:drop-shadow(0 1px 1px #1e100cc4) drop-shadow(1px 3px 3px #29150962)
+}
+header{font-size:clamp(21px,6vw,29px);border-bottom:3px solid #292e30;padding-bottom:9px}
+em,.warn,#err{color:#ae321d}
+button:not(.line):not(#picture),select{
+ border:1px solid #191f23;background:linear-gradient(#354049,#21282d);color:#fff;border-radius:7px;box-shadow:inset 0 1px #fff3,0 2px 2px #40251144
+}
+button.hot:not(.line){background:linear-gradient(#d54325,#b72e18);border-color:#a72a19}
+header button{padding:8px 12px;min-height:46px}
+section,#hero{margin-top:0;background:none;border:none;border-radius:0;padding:14px 0;border-bottom:1px solid #737570}
+section:nth-of-type(2){padding:0!important}
+#picture{right:0;bottom:5px}
+.cap,small,label,p,footer,.muted{color:#48525a}
+.cap{font-weight:800}
+#hero h1{font-size:clamp(21px,5.6vw,27px);margin:4px 0 25px}
+.line{border-color:#a9aca5;padding:10px 0;min-height:57px;gap:6px}
+.line:after{color:#a13523}
+.line div{max-width:65%;text-align:right}
+.grid button{min-height:54px;padding:9px}
+#period{width:47%;font-size:15px;min-height:46px;padding:8px;margin:0}
+#split{text-wrap:balance}
+footer{margin:13px auto 0;font-style:italic;font-weight:bold}
+dialog{position:fixed;width:91%;max-height:92vh;color:#20282e;overscroll-behavior:contain}
+dialog::backdrop{background:#1c1009a8}
+#title{text-transform:uppercase;font:900 italic 21px Arial;border-bottom:3px solid #292e30;padding-bottom:8px}
+label{font-weight:bold}
+input{color:#142435;background:#fffdf6;border:1px solid #8e9089;border-radius:5px;min-width:0;max-width:100%;box-shadow:inset 0 1px 3px #2917001c}
+#del{color:#fff;background:#982615}
+#preview{background:#e7e1d2}
+@media(max-width:370px){body{padding-inline:9px}dialog{width:95%}#photoActions{gap:5px}#photoActions button{font-size:14px;padding:5px}h2{font-size:17px}#period{font-size:14px}#odo{font-size:18px}}
+button.hot:not(.line):not(#picture){background:linear-gradient(#d54325,#b72e18);border-color:#a72a19}
+body{padding:clamp(58px,9vh,84px) clamp(10px,calc(12vw - 26px),32px) 44px}
+#photoStatus{margin-top:9px}
+@media(max-width:340px){#photoActions button{flex-basis:100%}.grid button{font-size:16px}header{font-size:19px}header button{padding:7px}}
+#hero{padding-bottom:69px}
+#picture{bottom:60px}
+#switchCar,#add{width:100%;min-height:48px}
+#switchCar{position:absolute;bottom:9px;left:0}
+#add{margin-top:16px}
+.carChoice img{width:35%;height:60px;object-fit:contain}
+.carChoice span{min-width:0}
+#combined{margin-top:12px;padding:10px 0;font-weight:bold;border-block:1px solid #979487}
+#photoActions{display:grid;grid-template-columns:1fr 1fr}
+#odo{font-size:clamp(15px,4.5vw,21px)}
+#actions[hidden]{display:none}
+.grid:has(#actions[hidden]){grid-template-columns:1fr}
+#alertText small,#split,#list>p{
+ font-size:17px;font-weight:700;color:#20282e;line-height:1.45;
+ overflow-wrap:anywhere;text-wrap:balance
+}
