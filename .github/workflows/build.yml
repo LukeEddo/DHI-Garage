@@ -14,9 +14,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
-      - name: Install SDK 35
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Check Android SDK 35 on the hosted runner
+        run: |
+          if [[ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          fi
       - name: Decode binary assets
         run: |
           find assets res -name '*.png.b64' -print0 | while IFS= read -r -d '' f; do base64 -d "$f" > "${f%.b64}"; rm "$f"; done
@@ -37,6 +39,7 @@ jobs:
             echo "::warning::No KEYSTORE_B64 secret - generating a NEW ephemeral signing key for this build. Future builds will not update this install unless the same key is saved as Actions secrets."
             PASS=$(openssl rand -base64 24)
             keytool -genkeypair -keystore "$RUNNER_TEMP/garage.keystore" -alias dhi-garage -keyalg RSA -keysize 2048 -validity 10000 -storepass "$PASS" -keypass "$PASS" -dname "CN=DHI Garage, O=DeathHound Industries"
+            echo "::add-mask::$PASS"
             echo "KS_PASS=$PASS" >> "$GITHUB_ENV"
             echo "KS_ALIAS=dhi-garage" >> "$GITHUB_ENV"
             echo "KS_KEY_PASS=$PASS" >> "$GITHUB_ENV"
